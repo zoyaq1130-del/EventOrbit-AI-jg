@@ -1,0 +1,293 @@
+{
+  "version": 2,
+  "installations": {
+    "generic": {
+      "package:serverpod": {
+        "skills": [
+          {
+            "name": "serverpod-app-publishing",
+            "installedAt": "2026-12-22T14:39:51.052800Z",
+            "contentHash": "pHHiFCBMQnQTSIJOw7Q4nw==",
+            "path": "skills/serverpod-app-publishing"
+          },
+          {
+            "name": "serverpod-auth",
+            "installedAt": "2026-12-22T14:39:51.581646Z",
+            "contentHash": "rPbBJgqOPDX3vYZh6N3m5A==",
+            "path": "skills/serverpod-auth"
+          },
+          {
+            "name": "serverpod-caching",
+            "installedAt": "2026-12-22T14:39:51.998815Z",
+            "contentHash": "I54rutBk+moFdPQf2oco2Q==",
+            "path": "skills/serverpod-caching"
+          },
+          {
+            "name": "serverpod-configuration",
+            "installedAt": "2026-12-22T14:39:52.553186Z",
+            "contentHash": "nT4/jzctM74REV1mhsnqyg==",
+            "path": "skills/serverpod-configuration"
+          },
+          {
+            "name": "serverpod-database",
+            "installedAt": "2026-12-22T14:39:52.965136Z",
+            "contentHash": "sMq7b/vb5bLI4N/MveyB0g==",
+            "path": "skills/serverpod-database"
+          },
+          {
+            "name": "serverpod-deployment",
+            "installedAt": "2026-12-22T14:39:53.348578Z",
+            "contentHash": "Ecd5syqsDzVpeVvpoqWi7Q==",
+            "path": "skills/serverpod-deployment"
+          },
+          {
+            "name": "serverpod-endpoints",
+            "installedAt": "2026-12-22T14:39:53.800820Z",
+            "contentHash": "qe7txVtn5j8k2cZTQxPkJQ==",
+            "path": "skills/serverpod-endpoints"
+          },
+          {
+            "name": "serverpod-file-uploads",
+            "installedAt": "2026-12-22T14:39:54.218131Z",
+            "contentHash": "rc57BPJ4RExXKF94xJDvPw==",
+            "path": "skills/serverpod-file-uploads"
+          },
+          {
+            "name": "serverpod-flutter-frontend",
+            "installedAt": "2026-12-22T14:39:54.614443Z",
+            "contentHash": "jv1TR+wDHwkBArvLTg2jDA==",
+            "path": "skills/serverpod-flutter-frontend"
+          },
+          {
+            "name": "serverpod-health-checks",
+            "installedAt": "2026-12-22T14:39:54.982154Z",
+            "contentHash": "MjWovxkkyfeO5q71jaJP9A==",
+            "path": "skills/serverpod-health-checks"
+          },
+          {
+            "name": "serverpod-logging",
+            "installedAt": "2026-12-22T14:39:55.381168Z",
+            "contentHash": "GxHJfqlCgplPWLBZRAakXA==",
+            "path": "skills/serverpod-logging"
+          },
+          {
+            "name": "serverpod-migrations",
+            "installedAt": "2026-12-22T14:39:55.781335Z",
+            "contentHash": "/sm3tLa1CTMODF7vxh/v/g==",
+            "path": "skills/serverpod-migrations"
+          },
+          {
+            "name": "serverpod-models",
+            "installedAt": "2026-12-22T14:39:56.318810Z",
+            "contentHash": "Dzx46/DwsyPxjnI84MdnUg==",
+            "path": "skills/serverpod-models"
+          },
+          {
+            "name": "serverpod-modules",
+            "installedAt": "2026-12-22T14:39:56.715248Z",
+            "contentHash": "xk/XinyrYLdjMXEoTjENeg==",
+            "path": "skills/serverpod-modules"
+          },
+          {
+            "name": "serverpod-offline-sync",
+            "installedAt": "2026-12-22T14:39:57.386845Z",
+            "contentHash": "hTl9VAuMb9ahaqq0nVNBWg==",
+            "path": "skills/serverpod-offline-sync"
+          },
+          {
+            "name": "serverpod-overview",
+            "installedAt": "2026-12-22T14:39:57.765094Z",
+            "contentHash": "fHRCuFIbkdJMq6GdsX/0XA==",
+            "path": "skills/serverpod-overview"
+          },
+          {
+            "name": "serverpod-scheduling",
+            "installedAt": "2026-12-22T14:39:58.203756Z",
+            "contentHash": "srZBG4BdDka1HsV1Ge7A7Q==",
+            "path": "skills/serverpod-scheduling"
+          },
+          {
+            "name": "serverpod-server-events",
+            "installedAt": "2026-12-22T14:39:58.582962Z",
+            "contentHash": "hgKVZJDNwQK7utHN9Na5kQ==",
+            "path": "skills/serverpod-server-events"
+          },
+          {
+            "name": "serverpod-sessions",
+            "installedAt": "2026-12-22T14:39:58.985491Z",
+            "contentHash": "8ft0Qsj9A6OMIf/0J+fgzQ==",
+            "path": "skills/serverpod-sessions"
+          },
+          {
+            "name": "serverpod-streams",
+            "installedAt": "2026-12-22T14:39:59.402867Z",
+            "contentHash": "/KH/kl1f5t5niDgicYbQLQ==",
+            "path": "skills/serverpod-streams"
+          },
+          {
+            "name": "serverpod-testing",
+            "installedAt": "2026-12-22T14:39:59.937187Z",
+            "contentHash": "u0BfgSTSb+Jirn0b/s7sDQ==",
+            "path": "skills/serverpod-testing"
+          },
+          {
+            "name": "serverpod-upgrading",
+            "installedAt": "2026-12-22T14:40:00.364231Z",
+            "contentHash": "/N89sFyvYxZ6dw9qxIXmcw==",
+            "path": "skills/serverpod-upgrading"
+          },
+          {
+            "name": "serverpod-webserver",
+            "installedAt": "2026-12-22T14:40:00.948857Z",
+            "contentHash": "dmEXC7lAt806bpZEXAnE3A==",
+            "path": "skills/serverpod-webserver"
+          }
+        ]
+      }
+    },
+    "opencode": {
+      "package:serverpod": {
+        "skills": [
+          {
+            "name": "serverpod-app-publishing",
+            "installedAt": "2026-12-22T14:40:01.453353Z",
+            "contentHash": "pHHiFCBMQnQTSIJOw7Q4nw==",
+            "path": "skills/serverpod-app-publishing"
+          },
+          {
+            "name": "serverpod-auth",
+            "installedAt": "2026-12-22T14:40:02.048797Z",
+            "contentHash": "rPbBJgqOPDX3vYZh6N3m5A==",
+            "path": "skills/serverpod-auth"
+          },
+          {
+            "name": "serverpod-caching",
+            "installedAt": "2026-12-22T14:40:02.513383Z",
+            "contentHash": "I54rutBk+moFdPQf2oco2Q==",
+            "path": "skills/serverpod-caching"
+          },
+          {
+            "name": "serverpod-configuration",
+            "installedAt": "2026-12-22T14:40:03.047433Z",
+            "contentHash": "nT4/jzctM74REV1mhsnqyg==",
+            "path": "skills/serverpod-configuration"
+          },
+          {
+            "name": "serverpod-database",
+            "installedAt": "2026-12-22T14:40:03.447369Z",
+            "contentHash": "sMq7b/vb5bLI4N/MveyB0g==",
+            "path": "skills/serverpod-database"
+          },
+          {
+            "name": "serverpod-deployment",
+            "installedAt": "2026-12-22T14:40:03.848476Z",
+            "contentHash": "Ecd5syqsDzVpeVvpoqWi7Q==",
+            "path": "skills/serverpod-deployment"
+          },
+          {
+            "name": "serverpod-endpoints",
+            "installedAt": "2026-12-22T14:40:04.217344Z",
+            "contentHash": "qe7txVtn5j8k2cZTQxPkJQ==",
+            "path": "skills/serverpod-endpoints"
+          },
+          {
+            "name": "serverpod-file-uploads",
+            "installedAt": "2026-12-22T14:40:04.598637Z",
+            "contentHash": "rc57BPJ4RExXKF94xJDvPw==",
+            "path": "skills/serverpod-file-uploads"
+          },
+          {
+            "name": "serverpod-flutter-frontend",
+            "installedAt": "2026-12-22T14:40:05.019854Z",
+            "contentHash": "jv1TR+wDHwkBArvLTg2jDA==",
+            "path": "skills/serverpod-flutter-frontend"
+          },
+          {
+            "name": "serverpod-health-checks",
+            "installedAt": "2026-12-22T14:40:05.448608Z",
+            "contentHash": "MjWovxkkyfeO5q71jaJP9A==",
+            "path": "skills/serverpod-health-checks"
+          },
+          {
+            "name": "serverpod-logging",
+            "installedAt": "2026-12-22T14:40:05.848646Z",
+            "contentHash": "GxHJfqlCgplPWLBZRAakXA==",
+            "path": "skills/serverpod-logging"
+          },
+          {
+            "name": "serverpod-migrations",
+            "installedAt": "2026-12-22T14:40:06.264445Z",
+            "contentHash": "/sm3tLa1CTMODF7vxh/v/g==",
+            "path": "skills/serverpod-migrations"
+          },
+          {
+            "name": "serverpod-models",
+            "installedAt": "2026-12-22T14:40:06.820619Z",
+            "contentHash": "Dzx46/DwsyPxjnI84MdnUg==",
+            "path": "skills/serverpod-models"
+          },
+          {
+            "name": "serverpod-modules",
+            "installedAt": "2026-12-22T14:40:07.214005Z",
+            "contentHash": "xk/XinyrYLdjMXEoTjENeg==",
+            "path": "skills/serverpod-modules"
+          },
+          {
+            "name": "serverpod-offline-sync",
+            "installedAt": "2026-12-22T14:40:07.966948Z",
+            "contentHash": "hTl9VAuMb9ahaqq0nVNBWg==",
+            "path": "skills/serverpod-offline-sync"
+          },
+          {
+            "name": "serverpod-overview",
+            "installedAt": "2026-12-22T14:40:08.418487Z",
+            "contentHash": "fHRCuFIbkdJMq6GdsX/0XA==",
+            "path": "skills/serverpod-overview"
+          },
+          {
+            "name": "serverpod-scheduling",
+            "installedAt": "2026-12-22T14:40:08.814961Z",
+            "contentHash": "srZBG4BdDka1HsV1Ge7A7Q==",
+            "path": "skills/serverpod-scheduling"
+          },
+          {
+            "name": "serverpod-server-events",
+            "installedAt": "2026-12-22T14:40:09.231999Z",
+            "contentHash": "hgKVZJDNwQK7utHN9Na5kQ==",
+            "path": "skills/serverpod-server-events"
+          },
+          {
+            "name": "serverpod-sessions",
+            "installedAt": "2026-12-22T14:40:09.649157Z",
+            "contentHash": "8ft0Qsj9A6OMIf/0J+fgzQ==",
+            "path": "skills/serverpod-sessions"
+          },
+          {
+            "name": "serverpod-streams",
+            "installedAt": "2026-12-22T14:40:10.019007Z",
+            "contentHash": "/KH/kl1f5t5niDgicYbQLQ==",
+            "path": "skills/serverpod-streams"
+          },
+          {
+            "name": "serverpod-testing",
+            "installedAt": "2026-12-22T14:40:10.564359Z",
+            "contentHash": "u0BfgSTSb+Jirn0b/s7sDQ==",
+            "path": "skills/serverpod-testing"
+          },
+          {
+            "name": "serverpod-upgrading",
+            "installedAt": "2026-12-22T14:40:10.929993Z",
+            "contentHash": "/N89sFyvYxZ6dw9qxIXmcw==",
+            "path": "skills/serverpod-upgrading"
+          },
+          {
+            "name": "serverpod-webserver",
+            "installedAt": "2026-12-22T14:40:11.525444Z",
+            "contentHash": "dmEXC7lAt806bpZEXAnE3A==",
+            "path": "skills/serverpod-webserver"
+          }
+        ]
+      }
+    }
+  }
+}

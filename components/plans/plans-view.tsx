@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { CalendarHeart, ChevronDown, Clock, MapPin, Pencil, Trash2, Users } from 'lucide-react'
+import { CalendarHeart, ChevronDown, Clock, Copy, MapPin, Pencil, Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { buildTimeline, formatClock, formatHours, formatINR } from '@/lib/planner'
@@ -14,7 +14,15 @@ import { useAppStore } from '@/components/providers/app-store'
 export function PlansView() {
   const { plans, hydrated } = useAppStore()
 
-  if (!hydrated) return <div className="min-h-[50vh]" aria-busy="true" />
+  if (!hydrated) {
+    return (
+      <div className="grid gap-6 md:grid-cols-2" aria-busy="true" aria-label="Loading saved plans">
+        {[1, 2].map((n) => (
+          <div key={n} className="h-96 animate-pulse rounded-3xl border border-border bg-card" />
+        ))}
+      </div>
+    )
+  }
 
   if (plans.length === 0) {
     return (
@@ -24,7 +32,7 @@ export function PlansView() {
         </span>
         <h2 className="text-2xl font-bold text-foreground">No saved plans yet</h2>
         <p className="max-w-md text-base leading-relaxed text-muted-foreground">
-          Build an itinerary and tap Save My Plan — it will live here, ready to edit anytime.
+          Build an itinerary and tap Save My Plan — it will live here across page refreshes, ready to reopen or edit anytime.
         </p>
         <Link href="/explore" className="theme-fade rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground">
           Start planning
@@ -44,27 +52,41 @@ export function PlansView() {
   )
 }
 
+function formatSavedDate(iso: string) {
+  try {
+    return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+  } catch {
+    return ''
+  }
+}
+
 function PlanCard({ plan }: { plan: SavedPlan }) {
   const router = useRouter()
-  const { editPlan, deletePlan } = useAppStore()
+  const { editPlan, deletePlan, duplicatePlan } = useAppStore()
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const timeline = buildTimeline(plan.items, plan.startTime, plan.people)
   const cover = timeline.entries.slice(0, 3)
+  const savedLabel = formatSavedDate(plan.createdAt)
 
   return (
     <article className="theme-fade flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
-      <div className="grid h-48 grid-cols-3 gap-1">
-        {cover.map((e, i) => (
-          <div key={e.item.uid} className={cn('relative', cover.length === 1 && 'col-span-3', cover.length === 2 && i === 0 && 'col-span-2')}>
-            <Image src={e.activity.image} alt="" fill sizes="(min-width: 768px) 25vw, 50vw" className="object-cover" />
-          </div>
-        ))}
-      </div>
+      {cover.length > 0 && (
+        <div className="grid h-48 grid-cols-3 gap-1">
+          {cover.map((e, i) => (
+            <div key={e.item.uid} className={cn('relative', cover.length === 1 && 'col-span-3', cover.length === 2 && i === 0 && 'col-span-2')}>
+              <Image src={e.activity.image} alt="" fill sizes="(min-width: 768px) 25vw, 50vw" className="object-cover" />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex flex-1 flex-col gap-5 p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-2">
-            <h2 className="text-xl font-bold text-balance text-foreground">{plan.name}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-bold text-balance text-foreground">{plan.name}</h2>
+              {savedLabel && <span className="text-xs font-medium text-muted-foreground">· {savedLabel}</span>}
+            </div>
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <li className="flex items-center gap-1.5">
                 <MapPin className="size-4" aria-hidden="true" />
@@ -76,13 +98,16 @@ function PlanCard({ plan }: { plan: SavedPlan }) {
               </li>
               <li className="flex items-center gap-1.5">
                 <Clock className="size-4" aria-hidden="true" />
-                {formatClock(timeline.entries[0]?.start ?? 0)} · {formatHours(timeline.totalMinutes / 60)}
+                {timeline.entries.length > 0
+                  ? `${formatClock(timeline.entries[0].start)} · ${formatHours(timeline.totalMinutes / 60)}`
+                  : plan.startTime}
               </li>
             </ul>
           </div>
-          <div className="text-right">
+          <div className="shrink-0 text-right">
             <p className="text-xs text-muted-foreground">Total est.</p>
             <p className="text-2xl font-extrabold text-foreground">{formatINR(timeline.total)}</p>
+            <p className="text-xs text-muted-foreground">{formatINR(timeline.perPersonTotal)} pp</p>
           </div>
         </div>
 
@@ -119,7 +144,7 @@ function PlanCard({ plan }: { plan: SavedPlan }) {
           </ol>
         )}
 
-        <div className="mt-auto flex gap-2">
+        <div className="mt-auto flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
@@ -129,7 +154,20 @@ function PlanCard({ plan }: { plan: SavedPlan }) {
             className="theme-fade flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
           >
             <Pencil className="size-4" aria-hidden="true" />
-            Edit plan
+            Reopen & edit
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const copy = duplicatePlan(plan.id)
+              if (copy) toast.success('Plan duplicated', { description: copy.name })
+            }}
+            aria-label={`Duplicate ${plan.name}`}
+            title="Duplicate plan"
+            className="flex items-center justify-center gap-2 rounded-full border border-border px-4 py-3 text-sm font-semibold text-foreground hover:bg-muted"
+          >
+            <Copy className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Duplicate</span>
           </button>
           {confirming ? (
             <div className="flex flex-1 gap-2">

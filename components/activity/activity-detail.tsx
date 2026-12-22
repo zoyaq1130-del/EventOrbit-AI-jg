@@ -2,27 +2,63 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowLeft, CalendarRange, Check, Clock, MapPin, Plus, Star, Sunrise, Users } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CalendarRange, Check, Clock, MapPin, Plus, Star, Sunrise, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { ACTIVITIES } from '@/lib/data'
-import { budgetSuitability, formatHours, formatINR } from '@/lib/planner'
+import {
+  arrangeByTimeOfDay,
+  budgetSuitability,
+  buildTimeline,
+  formatHours,
+  formatINR,
+  hoursForWindow,
+  recommend,
+} from '@/lib/planner'
 import type { Activity } from '@/lib/types'
 import { useAppStore } from '@/components/providers/app-store'
-import { SuitabilityBadge } from '@/components/experience/badges'
+import { MatchBadge, SuitabilityBadge } from '@/components/experience/badges'
 import { ActivityCard } from '@/components/experience/activity-card'
 
 export function ActivityDetail({ activity }: { activity: Activity }) {
-  const { prefs, addToItinerary, isInItinerary, hydrated } = useAppStore()
+  const { prefs, itinerary, addToItinerary, isInItinerary, hydrated } = useAppStore()
   const added = hydrated && isInItinerary(activity.id)
-  const people = prefs.people
+  const people = hydrated ? prefs.people : 2
   const suitability = budgetSuitability(activity.price, prefs.budget)
-  const similar = ACTIVITIES.filter((a) => a.id !== activity.id && (a.city === activity.city || a.category === activity.category))
-    .sort((a, b) => Number(b.city === activity.city) - Number(a.city === activity.city))
+
+  const cityRanked = recommend({ ...prefs, city: activity.city })
+  const selfRec = cityRanked.find((r) => r.activity.id === activity.id)
+  const similar = cityRanked
+    .filter((r) => r.activity.id !== activity.id)
+    .sort((a, b) => {
+      const aCat = Number(a.activity.category === activity.category)
+      const bCat = Number(b.activity.category === activity.category)
+      if (aCat !== bCat) return bCat - aCat
+      return b.match - a.match
+    })
     .slice(0, 3)
 
   const add = () => {
-    if (addToItinerary(activity.id)) toast.success('Added to itinerary', { description: activity.name })
+    const simulated = arrangeByTimeOfDay([
+      ...itinerary.items,
+      { uid: 'preview', activityId: activity.id, duration: activity.duration },
+    ])
+    const tl = buildTimeline(simulated, itinerary.startTime, prefs.people)
+    const groupBudget = prefs.budget * prefs.people
+    const maxMinutes = hoursForWindow(prefs) * 60
+
+    if (addToItinerary(activity.id)) {
+      if (tl.total > groupBudget) {
+        toast.warning('Added to itinerary', {
+          description: `Group total is now ${formatINR(tl.total - groupBudget)} over your ${formatINR(groupBudget)} budget.`,
+        })
+      } else if (tl.totalMinutes > maxMinutes) {
+        toast.warning('Added to itinerary', {
+          description: `Total duration (${formatHours(tl.totalMinutes / 60)}) exceeds your ${formatHours(hoursForWindow(prefs))} window.`,
+        })
+      } else {
+        toast.success('Added to itinerary', { description: activity.name })
+      }
+    }
   }
 
   return (
@@ -46,6 +82,7 @@ export function ActivityDetail({ activity }: { activity: Activity }) {
                   <Star className="size-3.5 fill-current" aria-hidden="true" />
                   {activity.rating} · {activity.reviews.toLocaleString('en-IN')} reviews
                 </span>
+                {hydrated && selfRec && <MatchBadge value={selfRec.match} />}
               </div>
               <h1 className="max-w-4xl text-4xl leading-[1.05] font-extrabold tracking-tight text-balance text-[oklch(0.99_0_0)] md:text-7xl">
                 {activity.name}
@@ -61,6 +98,33 @@ export function ActivityDetail({ activity }: { activity: Activity }) {
 
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 md:px-8 lg:grid-cols-[1fr_400px]">
         <div className="flex flex-col gap-10">
+          {hydrated && selfRec && (selfRec.reasons.length > 0 || selfRec.warnings.length > 0) && (
+            <section className="theme-fade flex flex-col gap-3 rounded-3xl border border-border bg-card p-5" aria-label="Fit for your preferences">
+              <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                For your {prefs.group} plan ({people} {people === 1 ? 'person' : 'people'})
+              </p>
+              {selfRec.reasons.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {selfRec.reasons.map((r) => (
+                    <li key={r} className="theme-fade rounded-full bg-soft px-3 py-1 text-xs font-semibold text-soft-foreground">
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {selfRec.warnings.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {selfRec.warnings.map((w) => (
+                    <li key={w} className="flex items-center gap-1.5 text-xs font-medium text-[oklch(0.5_0.12_65)]">
+                      <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                      {w}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
           <section className="flex flex-col gap-4" aria-labelledby="about">
             <h2 id="about" className="text-2xl font-bold text-foreground">About this experience</h2>
             <p className="text-lg leading-relaxed text-pretty text-foreground/80">{activity.description}</p>
@@ -183,10 +247,19 @@ export function ActivityDetail({ activity }: { activity: Activity }) {
 
       {similar.length > 0 && (
         <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 md:px-8" aria-labelledby="similar">
-          <h2 id="similar" className="text-2xl font-bold text-foreground md:text-3xl">You might also like</h2>
+          <h2 id="similar" className="text-2xl font-bold text-foreground md:text-3xl">
+            Similar experiences in {activity.city}
+          </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {similar.map((a) => (
-              <ActivityCard key={a.id} activity={a} />
+            {similar.map((r) => (
+              <ActivityCard
+                key={r.activity.id}
+                activity={r.activity}
+                match={hydrated ? r.match : undefined}
+                suitability={hydrated ? r.suitability : undefined}
+                reasons={hydrated ? r.reasons : undefined}
+                warnings={hydrated ? r.warnings : undefined}
+              />
             ))}
           </div>
         </section>

@@ -16,12 +16,7 @@ export const metadata: Metadata = {
     'EventOrbit AI plans personalised outings: discover activities by budget, interests, mood, city, time and group, then build and save an itinerary in seconds.',
   generator: 'v0.app',
   icons: {
-    icon: [
-      { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
-      { url: '/icon-dark-32x32.png', media: '(prefers-color-scheme: dark)' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
-    ],
-    apple: '/apple-icon.png',
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
   },
 }
 
@@ -46,7 +41,7 @@ export default function RootLayout({
           </div>
           <Toaster position="bottom-center" toastOptions={{ className: 'font-sans' }} />
         </AppStoreProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {process.env.VERCEL === '1' && <Analytics />}
       </body>
     </html>
   )

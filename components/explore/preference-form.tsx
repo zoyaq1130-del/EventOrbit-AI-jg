@@ -53,8 +53,9 @@ const INTEREST_THEME: Partial<Record<Category, 'adventure' | 'food' | 'nature'>>
 export function PreferenceForm() {
   const { prefs, updatePrefs, resetPrefs, hydrated } = useAppStore()
   const [customBudget, setCustomBudget] = useState('')
+  const [budgetError, setBudgetError] = useState<string | null>(null)
   const isCustom = !BUDGETS.includes(prefs.budget)
-  const matches = recommend(prefs).filter((r) => r.match >= 70).length
+  const matches = recommend(prefs).filter((r) => r.match >= 68 && r.groupFit).length
   const activeVibe = VIBES.find((v) => v.id === prefs.theme)
 
   const toggleInterest = (c: Category) => {
@@ -66,15 +67,37 @@ export function PreferenceForm() {
 
   const applyCustom = (raw: string) => {
     setCustomBudget(raw)
+    if (!raw.trim()) {
+      setBudgetError(null)
+      return
+    }
     const n = Number(raw.replace(/[^\d]/g, ''))
-    if (n >= 100 && n <= 100000) updatePrefs({ budget: n })
+    if (!Number.isFinite(n) || n < 100 || n > 100000) {
+      setBudgetError('Enter a budget between ₹100 and ₹1,00,000 per person')
+      return
+    }
+    setBudgetError(null)
+    updatePrefs({ budget: n })
+  }
+
+  if (!hydrated) {
+    return (
+      <div className="grid gap-8 lg:grid-cols-[1fr_380px]" aria-busy="true" aria-label="Loading preferences">
+        <div className="flex flex-col gap-5">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="h-36 animate-pulse rounded-3xl border border-border bg-card" />
+          ))}
+        </div>
+        <div className="h-[460px] animate-pulse rounded-3xl border border-border bg-card" />
+      </div>
+    )
   }
 
   return (
-    <div className={cn('grid gap-8 lg:grid-cols-[1fr_380px]', !hydrated && 'opacity-0')}>
+    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
       <div className="flex flex-col gap-5">
         <Section id="vibe" title="Experience category" hint="Sets the mood of the whole app — and nudges your other choices.">
-          <div role="radiogroup" aria-labelledby="vibe" className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+          <div role="radiogroup" aria-labelledby="vibe" className="grid grid-cols-2 gap-2.5 min-[440px]:grid-cols-3 md:grid-cols-6">
             {VIBES.map((v) => {
               const selected = prefs.theme === v.id
               return (
@@ -95,9 +118,9 @@ export function PreferenceForm() {
                 >
                   <Image src={v.image} alt="" fill sizes="120px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
                   <span className="absolute inset-0 bg-gradient-to-t from-[oklch(0.15_0.02_260/0.8)] to-transparent" />
-                  <span className="relative flex items-center gap-1.5 text-sm font-bold text-[oklch(0.99_0_0)]">
-                    <span className="size-2 rounded-full bg-primary ring-2 ring-[oklch(1_0_0/0.7)]" aria-hidden="true" />
-                    {v.label}
+                  <span className="relative flex items-center gap-1.5 text-xs font-bold text-[oklch(0.99_0_0)] sm:text-sm">
+                    <span className="size-2 shrink-0 rounded-full bg-primary ring-2 ring-[oklch(1_0_0/0.7)]" aria-hidden="true" />
+                    <span className="truncate">{v.label}</span>
                   </span>
                 </button>
               )
@@ -174,6 +197,7 @@ export function PreferenceForm() {
                 selected={prefs.budget === b}
                 onClick={() => {
                   setCustomBudget('')
+                  setBudgetError(null)
                   updatePrefs({ budget: b })
                 }}
               >
@@ -197,6 +221,7 @@ export function PreferenceForm() {
               />
             </label>
           </div>
+          {budgetError && <p className="text-xs font-medium text-destructive">{budgetError}</p>}
         </Section>
 
         <Section id="interests" title="Interests" hint="Pick as many as you like.">
@@ -291,6 +316,7 @@ export function PreferenceForm() {
               type="button"
               onClick={() => {
                 setCustomBudget('')
+                setBudgetError(null)
                 resetPrefs()
               }}
               className="flex items-center justify-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"

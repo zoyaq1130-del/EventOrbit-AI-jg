@@ -1,0 +1,30 @@
+services:
+  # Development services
+  postgres:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "8090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: eventorbitbackend
+      POSTGRES_PASSWORD: "K6AowRtfMif3M5973VMyWjTZa6MOS54E"
+    volumes:
+      - eventorbitbackend_data:/var/lib/postgresql/data
+
+
+  # Test services
+  postgres_test:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "9090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: eventorbitbackend_test
+      POSTGRES_PASSWORD: "yJaF_L-CZPZpsKV-0qOGXQg-9wSB-jUp"
+    volumes:
+      - eventorbitbackend_test_data:/var/lib/postgresql/data
+
+
+volumes:
+  eventorbitbackend_data:
+  eventorbitbackend_test_data:

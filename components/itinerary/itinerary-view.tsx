@@ -3,25 +3,44 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
+  CalendarPlus,
   Car,
   Clock,
+  CopyPlus,
+  Cpu,
+  Loader2,
+  MapPin,
   Minus,
   Plus,
   Save,
   Sparkles,
   Trash2,
   Wand2,
-  CalendarPlus,
-  MapPin,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { TRAVEL_COST_PER_LEG, buildTimeline, formatClock, formatHours, formatINR, recommend } from '@/lib/planner'
+import {
+  TRAVEL_COST_PER_LEG,
+  buildTimeline,
+  formatClock,
+  formatHours,
+  formatINR,
+  generateSmartItinerary,
+  getItinerarySuggestions,
+  hoursForWindow,
+  recommend,
+  type ItineraryFix,
+} from '@/lib/planner'
+import type { AIItineraryResponse, AIStatus } from '@/lib/ai/types'
 import { useAppStore } from '@/components/providers/app-store'
 import { ActivityCard } from '@/components/experience/activity-card'
+import { SuitabilityBadge } from '@/components/experience/badges'
 
 export function ItineraryView() {
   const router = useRouter()
@@ -30,41 +49,129 @@ export function ItineraryView() {
     prefs,
     updatePrefs,
     itinerary,
+    setGeneratedItinerary,
     removeItem,
+    swapItem,
     moveItem,
     adjustDuration,
+    setItemDuration,
     updateItinerary,
     autoArrange,
     clearItinerary,
     savePlan,
-    addToItinerary,
+    cancelEditPlan,
   } = useAppStore()
 
-  if (!hydrated) return <div className="min-h-[60vh]" aria-busy="true" />
+  const [aiStatus, setAiStatus] = useState<AIStatus | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [genNotice, setGenNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/ai/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: AIStatus | null) => {
+        if (active && data) setAiStatus(data)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (!hydrated) {
+    return (
+      <div className="grid gap-8 lg:grid-cols-[1fr_380px]" aria-busy="true" aria-label="Loading itinerary">
+        <div className="flex flex-col gap-4">
+          <div className="h-24 animate-pulse rounded-3xl border border-border bg-card" />
+          <div className="h-44 animate-pulse rounded-3xl border border-border bg-card" />
+          <div className="h-44 animate-pulse rounded-3xl border border-border bg-card" />
+        </div>
+        <div className="h-96 animate-pulse rounded-3xl border border-border bg-card" />
+      </div>
+    )
+  }
 
   const timeline = buildTimeline(itinerary.items, itinerary.startTime, prefs.people)
   const groupBudget = prefs.budget * prefs.people
+  const maxHours = hoursForWindow(prefs)
   const remaining = groupBudget - timeline.total
   const pct = Math.min(100, (timeline.total / Math.max(groupBudget, 1)) * 100)
   const isEditing = Boolean(itinerary.editingPlanId)
+  const health = getItinerarySuggestions(itinerary.items, itinerary.startTime, prefs)
 
   const suggestions = recommend(prefs)
     .filter((r) => !itinerary.items.some((i) => i.activityId === r.activity.id))
     .slice(0, 3)
 
-  const generate = () => {
-    const picks = recommend(prefs).slice(0, 3)
-    picks.forEach((p) => addToItinerary(p.activity.id))
-    toast.success('Generated your outing', { description: `${picks.length} top matches in ${prefs.city}` })
+  const generate = async (keepStartTime = false) => {
+    setGenerating(true)
+    setGenNotice(null)
+    try {
+      const res = await fetch('/api/ai/itinerary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prefs,
+          ...(keepStartTime ? { startTime: itinerary.startTime } : {}),
+        }),
+      })
+      if (!res.ok) throw new Error('Itinerary API failed')
+      const data = (await res.json()) as AIItineraryResponse
+      setGeneratedItinerary(data.result.items, data.result.startTime)
+      if (data.result.note) setGenNotice(data.result.note)
+      toast.success(
+        data.mode === 'gemini' ? 'Generated with Gemini AI' : 'Smart itinerary generated',
+        { description: data.summary },
+      )
+    } catch {
+      const local = generateSmartItinerary(prefs, keepStartTime ? itinerary.startTime : undefined)
+      setGeneratedItinerary(local.items, local.startTime)
+      if (local.note) setGenNotice(local.note)
+      toast.success('Smart itinerary generated', {
+        description: `${local.items.length} ${local.items.length === 1 ? 'stop' : 'stops'} tailored for ${prefs.group} in ${prefs.city}`,
+      })
+    } finally {
+      setGenerating(false)
+    }
   }
 
-  const save = () => {
-    const plan = savePlan()
+  const applyFix = (fix: ItineraryFix) => {
+    if (fix.kind === 'swap' && fix.replacementId) {
+      if (swapItem(fix.targetUid, fix.replacementId)) {
+        toast.success('Plan updated', { description: fix.title })
+      }
+    } else if (fix.kind === 'trim' && fix.newDuration !== undefined) {
+      setItemDuration(fix.targetUid, fix.newDuration)
+      toast.success('Duration adjusted', { description: fix.title })
+    } else if (fix.kind === 'remove') {
+      removeItem(fix.targetUid)
+      toast('Stop removed', { description: fix.title })
+    }
+  }
+
+  const save = (asNew = false) => {
+    const plan = savePlan(asNew)
     if (plan) {
-      toast.success(isEditing ? 'Plan updated' : 'Plan saved', { description: plan.name })
+      toast.success(asNew ? 'Saved as new plan' : isEditing ? 'Plan updated' : 'Plan saved', {
+        description: plan.name,
+      })
       router.push('/plans')
     }
   }
+
+  const engineBadge = (
+    <span className="theme-fade inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1 text-xs font-medium text-muted-foreground">
+      {aiStatus?.aiConnected ? (
+        <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+      ) : (
+        <Cpu className="size-3.5 text-primary" aria-hidden="true" />
+      )}
+      {aiStatus?.aiConnected
+        ? `Gemini AI active (${aiStatus.model})`
+        : 'Rule-based smart planner · Gemini API ready'}
+    </span>
+  )
 
   if (itinerary.items.length === 0) {
     return (
@@ -73,20 +180,31 @@ export function ItineraryView() {
           <span className="theme-fade flex size-16 items-center justify-center rounded-full bg-soft text-soft-foreground">
             <CalendarPlus className="size-7" aria-hidden="true" />
           </span>
+          {engineBadge}
           <h2 className="text-2xl font-bold text-foreground">Your itinerary is empty</h2>
           <p className="max-w-md text-base leading-relaxed text-muted-foreground">
-            Let EventOrbit AI draft an outing from your preferences, or hand-pick experiences from your recommendations.
+            Generate a balanced {prefs.city} schedule for {prefs.group} ({prefs.people}{' '}
+            {prefs.people === 1 ? 'person' : 'people'}) within your {formatINR(prefs.budget)} pp budget and{' '}
+            {formatHours(maxHours).toLowerCase()} window, or hand-pick activities.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={generate}
-              className="theme-fade flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground"
+              disabled={generating}
+              onClick={() => generate(false)}
+              className="theme-fade flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground disabled:opacity-60"
             >
-              <Wand2 className="size-5" aria-hidden="true" />
-              Generate with AI
+              {generating ? (
+                <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Wand2 className="size-5" aria-hidden="true" />
+              )}
+              {aiStatus?.aiConnected ? 'Generate with Gemini AI' : 'Smart Generate'}
             </button>
-            <Link href="/recommendations" className="rounded-full border border-border px-6 py-3.5 text-base font-semibold text-foreground hover:bg-muted">
+            <Link
+              href="/recommendations"
+              className="rounded-full border border-border px-6 py-3.5 text-base font-semibold text-foreground hover:bg-muted"
+            >
               Browse recommendations
             </Link>
           </div>
@@ -97,6 +215,43 @@ export function ItineraryView() {
 
   return (
     <div className="flex flex-col gap-14">
+      {isEditing && (
+        <div className="theme-fade flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-soft px-4 py-3 text-sm text-soft-foreground">
+          <span>
+            Editing saved plan: <strong>{itinerary.name || 'My day out'}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              cancelEditPlan()
+              toast('Exited edit mode')
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            Cancel edit
+          </button>
+        </div>
+      )}
+
+      {genNotice && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium text-foreground"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[oklch(0.5_0.12_65)]" aria-hidden="true" />
+          <span className="flex-1">{genNotice}</span>
+          <button
+            type="button"
+            aria-label="Dismiss alert"
+            onClick={() => setGenNotice(null)}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <section aria-labelledby="timeline-heading" className="flex flex-col gap-6">
           <div className="theme-fade flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 sm:flex-row sm:items-end">
@@ -124,8 +279,9 @@ export function ItineraryView() {
                 <button
                   type="button"
                   aria-label="Decrease people"
+                  disabled={prefs.people <= 1}
                   onClick={() => updatePrefs({ people: Math.max(1, prefs.people - 1) })}
-                  className="flex size-11 items-center justify-center text-foreground"
+                  className="flex size-11 items-center justify-center text-foreground disabled:opacity-40"
                 >
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
@@ -133,8 +289,9 @@ export function ItineraryView() {
                 <button
                   type="button"
                   aria-label="Increase people"
+                  disabled={prefs.people >= 20}
                   onClick={() => updatePrefs({ people: Math.min(20, prefs.people + 1) })}
-                  className="flex size-11 items-center justify-center text-foreground"
+                  className="flex size-11 items-center justify-center text-foreground disabled:opacity-40"
                 >
                   <Plus className="size-4" aria-hidden="true" />
                 </button>
@@ -143,11 +300,25 @@ export function ItineraryView() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="timeline-heading" className="text-xl font-bold text-foreground">
-              {formatClock(toMin(itinerary.startTime))} – {formatClock(timeline.endTime)}
-              <span className="ml-2 text-sm font-medium text-muted-foreground">({formatHours(timeline.totalMinutes / 60)})</span>
-            </h2>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-1">
+              <h2 id="timeline-heading" className="text-xl font-bold text-foreground">
+                {formatClock(toMin(itinerary.startTime))} – {formatClock(timeline.endTime)}
+                <span className="ml-2 text-sm font-medium text-muted-foreground">
+                  ({formatHours(timeline.totalMinutes / 60)} / {formatHours(maxHours)} window)
+                </span>
+              </h2>
+              <div>{engineBadge}</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={generating}
+                onClick={() => generate(false)}
+                className="flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Wand2 className="size-4" aria-hidden="true" />}
+                Regenerate
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -163,6 +334,7 @@ export function ItineraryView() {
                 type="button"
                 onClick={() => {
                   clearItinerary()
+                  setGenNotice(null)
                   toast('Itinerary cleared')
                 }}
                 className="rounded-full px-4 py-2 text-sm font-semibold text-muted-foreground hover:text-destructive"
@@ -171,6 +343,54 @@ export function ItineraryView() {
               </button>
             </div>
           </div>
+
+          {(health.overBudget > 0 || health.overMinutes > 0) && (
+            <div
+              role="region"
+              aria-label="Budget and time suggestions"
+              className="theme-fade flex flex-col gap-3 rounded-3xl border border-warning/40 bg-card p-5"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-[oklch(0.5_0.12_65)]" aria-hidden="true" />
+                <div className="flex flex-col gap-1">
+                  <p className="text-sm font-bold text-foreground">
+                    Plan exceeds your{' '}
+                    {[
+                      health.overBudget > 0 ? `budget by ${formatINR(health.overBudget)}` : null,
+                      health.overMinutes > 0 ? `time window by ${formatHours(health.overMinutes / 60)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' and ')}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Apply a suggested adjustment below to bring your outing back on track:
+                  </p>
+                </div>
+              </div>
+              {health.fixes.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                  {health.fixes.map((fix) => (
+                    <li
+                      key={fix.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/60 px-4 py-2.5"
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-foreground">{fix.title}</span>
+                        <span className="text-xs text-muted-foreground">{fix.description}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => applyFix(fix)}
+                        className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                      >
+                        Apply fix
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           <ol className="flex flex-col">
             {timeline.entries.map((e, idx) => (
@@ -209,7 +429,7 @@ export function ItineraryView() {
                           </h3>
                           <p className="flex items-center gap-1 text-xs text-muted-foreground">
                             <MapPin className="size-3.5" aria-hidden="true" />
-                            {e.activity.area}, {e.activity.city} · {e.activity.category}
+                            {e.activity.area}, {e.activity.city} · {e.activity.category} · Best: {e.activity.bestTime}
                           </p>
                         </div>
                         <div className="text-right">
@@ -273,7 +493,10 @@ export function ItineraryView() {
 
         <aside className="lg:sticky lg:top-28 lg:self-start" aria-label="Budget summary">
           <div className="theme-fade flex flex-col gap-5 rounded-3xl border border-border bg-card p-6 shadow-xl shadow-foreground/5">
-            <h2 className="text-lg font-bold text-foreground">Estimated expenses</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-foreground">Estimated expenses</h2>
+              <SuitabilityBadge value={health.suitability} />
+            </div>
             <ul className="flex flex-col gap-2.5 text-sm">
               {timeline.entries.map((e) => (
                 <li key={e.item.uid} className="flex justify-between gap-3">
@@ -289,13 +512,34 @@ export function ItineraryView() {
               )}
             </ul>
             <div className="flex items-end justify-between border-t border-border pt-4">
-              <span className="text-sm font-semibold text-foreground">Total budget</span>
+              <span className="text-sm font-semibold text-foreground">Group total ({prefs.people})</span>
               <span className="text-3xl font-extrabold text-foreground">{formatINR(timeline.total)}</span>
+            </div>
+            <div className="flex flex-col gap-1.5 rounded-2xl bg-muted/60 p-3 text-xs">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Activities per person</span>
+                <span className="font-mono font-semibold text-foreground">{formatINR(timeline.activitiesPerPerson)}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Est. travel per person</span>
+                <span className="font-mono font-semibold text-foreground">{formatINR(timeline.travelPerPerson)}</span>
+              </div>
+              <div className="flex justify-between border-t border-border pt-1.5 font-semibold text-foreground">
+                <span>Total per person</span>
+                <span className="font-mono">{formatINR(timeline.perPersonTotal)}</span>
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               <div className="h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                 <div
-                  className={cn('h-full rounded-full transition-all duration-500', remaining >= 0 ? 'bg-primary' : 'bg-destructive')}
+                  className={cn(
+                    'h-full rounded-full transition-all duration-500',
+                    health.suitability === 'over'
+                      ? 'bg-destructive'
+                      : health.suitability === 'stretch'
+                        ? 'bg-warning'
+                        : 'bg-primary',
+                  )}
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -304,16 +548,27 @@ export function ItineraryView() {
                   ? `${formatINR(remaining)} left of ${formatINR(groupBudget)} group budget`
                   : `${formatINR(-remaining)} over your ${formatINR(groupBudget)} budget`}
               </p>
-              <p className="text-xs text-muted-foreground">≈ {formatINR(timeline.total / prefs.people)} per person</p>
             </div>
-            <button
-              type="button"
-              onClick={save}
-              className="theme-fade flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5"
-            >
-              <Save className="size-5" aria-hidden="true" />
-              {isEditing ? 'Update My Plan' : 'Save My Plan'}
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => save(false)}
+                className="theme-fade flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5"
+              >
+                <Save className="size-5" aria-hidden="true" />
+                {isEditing ? 'Update My Plan' : 'Save My Plan'}
+              </button>
+              {isEditing && (
+                <button
+                  type="button"
+                  onClick={() => save(true)}
+                  className="flex items-center justify-center gap-2 rounded-full border border-border px-5 py-3 text-sm font-semibold text-foreground hover:bg-muted"
+                >
+                  <CopyPlus className="size-4" aria-hidden="true" />
+                  Save as new copy
+                </button>
+              )}
+            </div>
             <Link href="/recommendations" className="text-center text-sm font-semibold text-muted-foreground hover:text-foreground">
               + Add more experiences
             </Link>
@@ -329,7 +584,14 @@ export function ItineraryView() {
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {suggestions.map((s) => (
-              <ActivityCard key={s.activity.id} activity={s.activity} match={s.match} suitability={s.suitability} />
+              <ActivityCard
+                key={s.activity.id}
+                activity={s.activity}
+                match={s.match}
+                suitability={s.suitability}
+                reasons={s.reasons}
+                warnings={s.warnings}
+              />
             ))}
           </div>
         </section>

@@ -1,0 +1,30 @@
+### A saved outing itinerary plan persisted in PostgreSQL.
+class: SavedPlan
+table: saved_plan
+fields:
+  ### Client-generated plan identifier (matches frontend SavedPlan.id).
+  planId: String
+  ### Browser/client scope identifier (or user identifier when auth is added).
+  clientId: String
+  ### Plan display name.
+  name: String
+  ### City name for the outing.
+  city: String
+  ### Number of people in the outing.
+  people: int
+  ### Start time in HH:MM 24-hour format.
+  startTime: String
+  ### JSON-encoded array of ItineraryItem ({uid, activityId, duration}).
+  itemsJson: String
+  ### Total calculated group cost in INR.
+  total: double
+  ### Creation timestamp (UTC).
+  createdAt: DateTime
+  ### Last update timestamp (UTC).
+  updatedAt: DateTime
+indexes:
+  saved_plan_client_idx:
+    fields: clientId
+  saved_plan_client_plan_unique_idx:
+    fields: clientId, planId
+    unique: true

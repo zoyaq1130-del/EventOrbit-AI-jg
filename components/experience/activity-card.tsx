@@ -2,10 +2,17 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { Check, Clock, MapPin, Plus, Star } from 'lucide-react'
+import { AlertCircle, Check, Clock, MapPin, Plus, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { formatHours, formatINR, type Suitability } from '@/lib/planner'
+import {
+  arrangeByTimeOfDay,
+  buildTimeline,
+  formatHours,
+  formatINR,
+  hoursForWindow,
+  type Suitability,
+} from '@/lib/planner'
 import type { Activity } from '@/lib/types'
 import { useAppStore } from '@/components/providers/app-store'
 import { MatchBadge, SuitabilityBadge } from './badges'
@@ -15,13 +22,23 @@ interface Props {
   match?: number
   suitability?: Suitability
   reasons?: string[]
+  warnings?: string[]
   className?: string
   style?: React.CSSProperties
   compact?: boolean
 }
 
-export function ActivityCard({ activity, match, suitability, reasons, className, style, compact }: Props) {
-  const { addToItinerary, isInItinerary, removeItem, itinerary } = useAppStore()
+export function ActivityCard({
+  activity,
+  match,
+  suitability,
+  reasons,
+  warnings,
+  className,
+  style,
+  compact,
+}: Props) {
+  const { addToItinerary, isInItinerary, removeItem, itinerary, prefs } = useAppStore()
   const added = isInItinerary(activity.id)
 
   const toggle = () => {
@@ -29,8 +46,29 @@ export function ActivityCard({ activity, match, suitability, reasons, className,
       const item = itinerary.items.find((i) => i.activityId === activity.id)
       if (item) removeItem(item.uid)
       toast(`Removed ${activity.name}`)
-    } else if (addToItinerary(activity.id)) {
-      toast.success(`Added to itinerary`, { description: activity.name })
+      return
+    }
+
+    const simulated = arrangeByTimeOfDay([
+      ...itinerary.items,
+      { uid: 'preview', activityId: activity.id, duration: activity.duration },
+    ])
+    const tl = buildTimeline(simulated, itinerary.startTime, prefs.people)
+    const groupBudget = prefs.budget * prefs.people
+    const maxMinutes = hoursForWindow(prefs) * 60
+
+    if (addToItinerary(activity.id)) {
+      if (tl.total > groupBudget) {
+        toast.warning(`Added ${activity.name}`, {
+          description: `Itinerary is now ${formatINR(tl.total - groupBudget)} over your ${formatINR(groupBudget)} group budget.`,
+        })
+      } else if (tl.totalMinutes > maxMinutes) {
+        toast.warning(`Added ${activity.name}`, {
+          description: `Timeline (${formatHours(tl.totalMinutes / 60)}) now exceeds your ${formatHours(hoursForWindow(prefs))} window.`,
+        })
+      } else {
+        toast.success('Added to itinerary', { description: activity.name })
+      }
     }
   }
 
@@ -88,6 +126,13 @@ export function ActivityCard({ activity, match, suitability, reasons, className,
           </ul>
         )}
 
+        {warnings && warnings.length > 0 && (
+          <p className="flex items-start gap-1.5 text-xs font-medium text-[oklch(0.5_0.12_65)]">
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>{warnings[0]}</span>
+          </p>
+        )}
+
         <div className="mt-auto flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
             <span className="text-xl font-bold text-foreground">
@@ -96,7 +141,7 @@ export function ActivityCard({ activity, match, suitability, reasons, className,
             </span>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="size-3.5" aria-hidden="true" />
-              {formatHours(activity.duration)}
+              {formatHours(activity.duration)} · {activity.bestTime}
             </span>
           </div>
           {suitability && <SuitabilityBadge value={suitability} />}
